@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta
+      name="description"
+      content="Bucketball Aero — Jogo 2D de puzzle e física com estética Frutiger Aero. Arremesse bolas coloridas em seus baldes no menor número de lançamentos."
+    />
+    <title>Bucketball Aero — Puzzle de Física 2D</title>
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="aero-hud">
+        <div class="hud-left">
+          <div class="brand-orb" aria-hidden="true"></div>
+          <div class="brand-text">
+            <h1 class="brand-title">Bucketball Aero</h1>
+            <button
+              id="btn-levels"
+              type="button"
+              class="aero-pill-btn level-picker-btn"
+              title="Selecionar fase"
+            >
+              <span id="hud-level-label">Fase 1/5 • Primeiro Impulso</span>
+              <span class="chevron" aria-hidden="true">▾</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="metric-chip" title="Lançamentos realizados nesta tentativa">
+            <span class="metric-label">Lançamentos</span>
+            <strong id="shot-count" class="metric-value">0</strong>
+            <span id="par-target" class="metric-par">★★★ ≤ 1</span>
+          </div>
+
+          <div id="ball-pills" class="ball-pills" aria-label="Bolas da fase"></div>
+
+          <span id="turn-badge" class="turn-badge is-aiming">Sua vez</span>
+        </div>
+
+        <div class="hud-right">
+          <button
+            id="btn-reset"
+            type="button"
+            class="aero-btn aero-btn-aqua"
+            title="Reiniciar fase instantaneamente (Atalho: R)"
+          >
+            <span aria-hidden="true">↺</span>
+            <span class="btn-label">Reiniciar</span>
+          </button>
+          <button
+            id="btn-mute"
+            type="button"
+            class="aero-btn aero-btn-glass"
+            aria-pressed="false"
+            title="Alternar áudio (Atalho: M)"
+          >
+            <span id="mute-icon" aria-hidden="true">🔊</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="stage-wrap">
+        <canvas
+          id="game-canvas"
+          aria-label="Área do jogo Bucketball Aero"
+        ></canvas>
+      </main>
+
+      <footer class="aero-footer">
+        <p id="level-subtitle" class="subtitle-text"></p>
+        <p class="controls-hint">
+          Arraste na tela para mirar • Clique na bola ou <kbd>Tab</kbd> para alternar • <kbd>R</kbd> reiniciar • <kbd>Esc</kbd> cancelar
+        </p>
+      </footer>
+    </div>
+
+    <!-- Modal de Vitória -->
+    <div
+      id="victory-modal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="victory-title"
+    >
+      <div class="aero-modal victory-card">
+        <div class="modal-gloss" aria-hidden="true"></div>
+        <span class="modal-kicker" id="victory-kicker">Fase Concluída</span>
+        <h2 id="victory-title" class="modal-title">Excelente Arremesso!</h2>
+
+        <div id="victory-stars" class="victory-stars" aria-label="Estrelas conquistadas"></div>
+
+        <div class="victory-stats">
+          <div class="stat-box">
+            <span class="stat-label">Lançamentos</span>
+            <strong id="victory-shots" class="stat-value">1</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Meta 3★</span>
+            <strong id="victory-par" class="stat-value">≤ 1</strong>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">Recorde</span>
+            <strong id="victory-best" class="stat-value">1</strong>
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button id="btn-retry" type="button" class="aero-btn aero-btn-glass">
+            ↺ Repetir Fase
+          </button>
+          <button id="btn-next" type="button" class="aero-btn aero-btn-emerald">
+            Próxima Fase →
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Modal de Seleção de Fases -->
+    <div
+      id="levels-modal"
+      class="modal-backdrop hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="levels-title"
+    >
+      <div class="aero-modal levels-card">
+        <div class="modal-gloss" aria-hidden="true"></div>
+        <div class="levels-header">
+          <div>
+            <span class="modal-kicker">Seleção de Fases</span>
+            <h2 id="levels-title" class="modal-title">Escolha um Desafio</h2>
+          </div>
+          <button
+            id="btn-close-levels"
+            type="button"
+            class="aero-btn aero-btn-glass icon-only"
+            aria-label="Fechar seletor de fases"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div id="levels-grid" class="levels-grid"></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
