@@ -10,6 +10,7 @@ export const GRAVITY_SCALE = 0.001;
 
 export const BALL_RADIUS = 16;
 export const BALL_SELECT_RADIUS = 32;
+export const BALL_FRICTION_AIR = 0.005;
 
 export const DEFAULT_BUCKET_WIDTH = 78;
 export const DEFAULT_BUCKET_HEIGHT = 66;
@@ -18,9 +19,15 @@ export const BUCKET_WALL_THICKNESS = 10;
 export const MIN_DRAG_PX = 12;
 export const MAX_DRAG_PX = 160;
 
-// In pixels per 60Hz frame (divide by SUBSTEPS before Matter.Body.setVelocity)
+// In pixels per 60Hz frame
 export const MIN_LAUNCH_SPEED = 2.8;
 export const MAX_LAUNCH_SPEED = 18.5;
+
+export const TRAJECTORY_MAX_FRAMES = 30;
+export const TRAJECTORY_MAX_ARC_LENGTH = 235;
+export const TRAJECTORY_DOT_SPACING = 22;
+export const TRAJECTORY_MAX_DOTS = 10;
+export const TRAJECTORY_START_OFFSET = BALL_RADIUS + 14;
 
 export const SETTLE_SPEED_SUBSTEP = 0.14;
 export const SETTLE_ANGULAR_SUBSTEP = 0.03;

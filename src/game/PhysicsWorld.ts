@@ -7,6 +7,7 @@ import {
   Vec2,
 } from '../types';
 import {
+  BALL_FRICTION_AIR,
   BALL_RADIUS,
   BUCKET_DWELL_MS,
   BUMPER_BOOST_FACTOR,
@@ -266,7 +267,7 @@ export class PhysicsWorld {
       const body = Matter.Bodies.circle(ballDef.x, ballDef.y, BALL_RADIUS, {
         restitution: 0.62,
         friction: 0.08,
-        frictionAir: 0.005,
+        frictionAir: BALL_FRICTION_AIR,
         frictionStatic: 0.25,
         density: 0.002,
         label: `ball:${ballDef.id}`,

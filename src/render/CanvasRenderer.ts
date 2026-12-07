@@ -11,6 +11,7 @@ import {
   BucketRuntime,
   ObstacleRuntime,
 } from '../game/PhysicsWorld';
+import { computeTrajectoryPreview } from '../game/TrajectoryPreview';
 import { COLOR_THEMES, drawEmblem } from './Palette';
 import { ParticleSystem } from './Particles';
 
@@ -36,21 +37,29 @@ function roundedRectPath(
   ctx.closePath();
 }
 
-function lerpColorHex(a: [number, number, number], b: [number, number, number], t: number): string {
-  const r = Math.round(a[0] + (b[0] - a[0]) * t);
-  const g = Math.round(a[1] + (b[1] - a[1]) * t);
-  const bl = Math.round(a[2] + (b[2] - a[2]) * t);
-  return `rgb(${r}, ${g}, ${bl})`;
-}
-
-function powerColor(power: number): string {
+function powerColorComponents(power: number): [number, number, number] {
   const aqua: [number, number, number] = [6, 194, 255];
   const emerald: [number, number, number] = [24, 218, 122];
   const coral: [number, number, number] = [255, 108, 72];
-  if (power < 0.5) {
-    return lerpColorHex(aqua, emerald, power * 2);
-  }
-  return lerpColorHex(emerald, coral, (power - 0.5) * 2);
+  const p = Math.max(0, Math.min(1, power));
+  const from = p < 0.5 ? aqua : emerald;
+  const to = p < 0.5 ? emerald : coral;
+  const t = p < 0.5 ? p * 2 : (p - 0.5) * 2;
+  return [
+    Math.round(from[0] + (to[0] - from[0]) * t),
+    Math.round(from[1] + (to[1] - from[1]) * t),
+    Math.round(from[2] + (to[2] - from[2]) * t),
+  ];
+}
+
+function powerColor(power: number): string {
+  const [r, g, b] = powerColorComponents(power);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function powerColorRgba(power: number, alpha: number): string {
+  const [r, g, b] = powerColorComponents(power);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
 export class CanvasRenderer {
@@ -670,87 +679,144 @@ export class CanvasRenderer {
       return;
     }
 
-    // 2. Straight directional force arrow anchored at the selected ball (NO gravity parabola)
+    // 2. Bounded curved gravitational trajectory preview (no bounces shown)
     const dir = aim.direction;
     const angle = Math.atan2(dir.y, dir.x);
-    const arrowLen = 36 + aim.power * 112;
     const col = powerColor(aim.power);
+    const preview = computeTrajectoryPreview(
+      { x: bx, y: by },
+      dir,
+      aim.power,
+      engine.physics.getObstacles(),
+      engine.physics.getBuckets(),
+    );
 
+    const pts = preview.points;
+    if (pts.length > 0) {
+      const startGuide = {
+        x: bx + dir.x * (BALL_RADIUS + 4),
+        y: by + dir.y * (BALL_RADIUS + 4),
+      };
+      const lastPt = pts[pts.length - 1];
+
+      // Subtle glossy translucent curve connecting beads
+      ctx.save();
+      const whiteGrad = ctx.createLinearGradient(
+        startGuide.x,
+        startGuide.y,
+        lastPt.x,
+        lastPt.y,
+      );
+      whiteGrad.addColorStop(0, 'rgba(255, 255, 255, 0.55)');
+      whiteGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+      ctx.beginPath();
+      ctx.moveTo(startGuide.x, startGuide.y);
+      for (const pt of pts) {
+        ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.strokeStyle = whiteGrad;
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+
+      const colGrad = ctx.createLinearGradient(
+        startGuide.x,
+        startGuide.y,
+        lastPt.x,
+        lastPt.y,
+      );
+      colGrad.addColorStop(0, powerColorRgba(aim.power, 0.45));
+      colGrad.addColorStop(1, powerColorRgba(aim.power, 0));
+      ctx.strokeStyle = colGrad;
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+      ctx.restore();
+
+      // Tapered glossy Frutiger Aero beads along the curved path
+      for (const pt of pts) {
+        const radius = 5.4 - pt.progress * 3.0;
+        const alpha = 0.95 - pt.progress * 0.79;
+
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        // Crisp outer glass halo for contrast against bright sky
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, radius + 1.5, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.fill();
+
+        // Colored gel core
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = col;
+        ctx.fill();
+
+        // Tiny top-left specular dot
+        if (radius >= 2.8) {
+          ctx.beginPath();
+          ctx.arc(
+            pt.x - radius * 0.3,
+            pt.y - radius * 0.32,
+            Math.max(0.9, radius * 0.32),
+            0,
+            Math.PI * 2,
+          );
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+
+    // Compact launch-direction chevron outside ball rim
     ctx.save();
     ctx.translate(bx, by);
     ctx.rotate(angle);
-
-    const startX = BALL_RADIUS + 8;
-    const endX = startX + arrowLen;
-    const headLen = 14 + aim.power * 4;
-    const shaftEnd = endX - headLen * 0.75;
-
-    // Soft outer glow under arrow
+    const chevStart = BALL_RADIUS + 7;
+    const chevTip = BALL_RADIUS + 18;
     ctx.beginPath();
-    ctx.moveTo(startX, 0);
-    ctx.lineTo(shaftEnd, 0);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-    ctx.lineWidth = 11;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // Colored power shaft with subtle segmented notches
-    ctx.beginPath();
-    ctx.moveTo(startX, 0);
-    ctx.lineTo(shaftEnd, 0);
-    ctx.strokeStyle = col;
-    ctx.lineWidth = 6.5;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // Glossy highlight strip along top of arrow shaft
-    ctx.beginPath();
-    ctx.moveTo(startX + 2, -1.6);
-    ctx.lineTo(shaftEnd - 2, -1.6);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.62)';
-    ctx.lineWidth = 2;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // Segmented force ticks
-    const tickStep = 14;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-    ctx.lineWidth = 1.5;
-    for (let tx = startX + tickStep; tx < shaftEnd - 6; tx += tickStep) {
-      ctx.beginPath();
-      ctx.moveTo(tx, -3);
-      ctx.lineTo(tx, 3);
-      ctx.stroke();
-    }
-
-    // Arrowhead
-    ctx.beginPath();
-    ctx.moveTo(endX, 0);
-    ctx.lineTo(endX - headLen, -9.5);
-    ctx.lineTo(endX - headLen * 0.72, 0);
-    ctx.lineTo(endX - headLen, 9.5);
+    ctx.moveTo(chevTip, 0);
+    ctx.lineTo(chevStart, -6.5);
+    ctx.lineTo(chevStart + 2.6, 0);
+    ctx.lineTo(chevStart, 6.5);
     ctx.closePath();
     ctx.fillStyle = col;
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.96)';
-    ctx.lineWidth = 1.8;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
-
     ctx.restore();
 
-    // 3. Power percentage badge positioned near the arrow tip
+    // 3. Power percentage badge offset away from the trajectory arc
     const pctText = `${Math.round(aim.power * 100)}%`;
-    const badgeDist = BALL_RADIUS + 8 + arrowLen + 22;
-    const rawBadgeX = bx + dir.x * badgeDist;
-    const rawBadgeY = by + dir.y * badgeDist;
+    let perpX = -dir.y;
+    let perpY = dir.x;
+    if (perpY > 0) {
+      perpX = -perpX;
+      perpY = -perpY;
+    }
+    const badgeOffset = BALL_RADIUS + 26;
+    const rawBadgeX =
+      Math.abs(perpY) < 0.25 ? bx + 38 : bx + perpX * badgeOffset;
+    const rawBadgeY =
+      Math.abs(perpY) < 0.25 ? by - 14 : by + perpY * badgeOffset;
     const badgeW = 46;
     const badgeH = 22;
-    const clampedX = Math.max(8, Math.min(WORLD_WIDTH - badgeW - 8, rawBadgeX - badgeW / 2));
-    const clampedY = Math.max(8, Math.min(WORLD_HEIGHT - badgeH - 8, rawBadgeY - badgeH / 2));
+    const clampedX = Math.max(
+      8,
+      Math.min(WORLD_WIDTH - badgeW - 8, rawBadgeX - badgeW / 2),
+    );
+    const clampedY = Math.max(
+      8,
+      Math.min(WORLD_HEIGHT - badgeH - 8, rawBadgeY - badgeH / 2),
+    );
 
     ctx.save();
     roundedRectPath(ctx, clampedX, clampedY, badgeW, badgeH, 11);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
     ctx.fill();
     ctx.strokeStyle = col;
     ctx.lineWidth = 1.8;
